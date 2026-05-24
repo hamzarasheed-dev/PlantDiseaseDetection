@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plant Disease Detection</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌿 Plant Disease Detection</h1>
+            <p>Upload a leaf image to detect plant diseases using AI</p>
+        </header>
+
+        <main>
+            <div class="upload-section">
+                <input type="file" id="imageInput" accept="image/*" hidden>
+                <label for="imageInput" class="upload-btn">Choose Leaf Image</label>
+                <div id="preview" class="preview hidden">
+                    <img id="previewImg" alt="Preview">
+                </div>
+                <button id="predictBtn" class="predict-btn" disabled>Analyze</button>
+            </div>
+
+            <div id="result" class="result hidden">
+                <h2>Diagnosis</h2>
+                <p class="disease" id="diseaseName">—</p>
+                <p class="confidence">Confidence: <span id="confidenceValue">—</span></p>
+                <ul id="topPredictions"></ul>
+            </div>
+
+            <div id="error" class="error hidden"></div>
+            <div id="loading" class="loading hidden">Analyzing...</div>
+        </main>
+
+        <footer>
+            <p>Plant Disease Detection System · TensorFlow + Keras</p>
+        </footer>
+    </div>
+    <script>
+        const input = document.getElementById('imageInput');
+        const preview = document.getElementById('preview');
+        const previewImg = document.getElementById('previewImg');
+        const predictBtn = document.getElementById('predictBtn');
+        const result = document.getElementById('result');
+        const loading = document.getElementById('loading');
+        const errorEl = document.getElementById('error');
+
+        input.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                previewImg.src = URL.createObjectURL(file);
+                preview.classList.remove('hidden');
+                predictBtn.disabled = false;
+            }
+        });
+
+        predictBtn.addEventListener('click', async () => {
+            const file = input.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            result.classList.add('hidden');
+            errorEl.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            try {
+                const res = await fetch('/predict', { method: 'POST', body: formData });
+                const data = await res.json();
+                loading.classList.add('hidden');
+
+                if (!res.ok) {
+                    errorEl.textContent = data.error || 'Prediction failed';
+                    errorEl.classList.remove('hidden');
+                    return;
+                }
+
+                document.getElementById('diseaseName').textContent = data.disease;
+                document.getElementById('confidenceValue').textContent = data.confidence_percent;
+
+                const list = document.getElementById('topPredictions');
+                list.innerHTML = '';
+                Object.entries(data.top_predictions || {}).forEach(([name, prob]) => {
+                    const li = document.createElement('li');
+                    li.textContent = `${name}: ${(prob * 100).toFixed(1)}%`;
+                    list.appendChild(li);
+                });
+                result.classList.remove('hidden');
+            } catch (err) {
+                loading.classList.add('hidden');
+                errorEl.textContent = err.message;
+                errorEl.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
